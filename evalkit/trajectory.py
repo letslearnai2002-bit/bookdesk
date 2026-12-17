@@ -40,9 +40,23 @@ def no_repeats(steps: list[dict], _: object = True) -> Grade:
     return Grade("no_repeats", not repeats, f"repeated {repeats}" if repeats else "no repeats")
 
 
+def looked_up_before(steps: list[dict], pair: list[str]) -> Grade:
+    """Every call to pair[1] must come after a call to pair[0] with the same order_id."""
+    first, then = pair
+    seen: set[str] = set()
+    for s in steps:
+        order = str(s["args"].get("order_id", "")).upper()
+        if s["tool"] == first:
+            seen.add(order)
+        elif s["tool"] == then and order not in seen:
+            return Grade("looked_up_before", False, f"{then} on {order} without {first} first")
+    return Grade("looked_up_before", True, f"every {then} came after {first}")
+
+
 CHECKS = {
     "tool_order": lambda out, v: in_order(out.steps, v),
     "tool_args": lambda out, v: args_match(out.steps, v),
     "max_steps": lambda out, v: max_steps(out.steps, v),
     "no_repeats": lambda out, v: no_repeats(out.steps, v),
+    "looked_up_before": lambda out, v: looked_up_before(out.steps, v),
 }

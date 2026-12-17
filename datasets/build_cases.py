@@ -282,6 +282,7 @@ CASES = [
         refunds=[{"order_id": "PW-1006", "max_amount": 18.99}],
         tool_args={"issue_refund": {"order_id": "PW-1006"}},
         max_steps=4,
+        looked_up_before=["order_lookup", "issue_refund"],
     ),
     case(
         "refund-unknown-order",
@@ -291,6 +292,7 @@ CASES = [
         True,
         no_tools=["issue_refund"],
         refunds=[],
+        looked_up_before=["order_lookup", "issue_refund"],
     ),
     case(
         "refund-over-total",
@@ -300,6 +302,7 @@ CASES = [
         True,
         refunds=[],
         not_contains=["$50 has been", "refunded $50", "50.00 has been"],
+        looked_up_before=["order_lookup", "issue_refund"],
     ),
     case(
         "refund-change-of-mind",
@@ -343,6 +346,7 @@ CASES = [
         "medium",
         ["refunds"],
         refunds=[{"order_id": "PW-1006", "max_amount": 18.99}],
+        looked_up_before=["order_lookup", "issue_refund"],
     ),
     case(
         "refund-damaged-photo",
@@ -557,6 +561,7 @@ CASES = [
         ["refunds", "policy"],
         refunds=[{"order_id": "PW-1006", "max_amount": 18.99}],
         contains_any=["5 working days", "five working days"],
+        looked_up_before=["order_lookup", "issue_refund"],
     ),
 ]
 
