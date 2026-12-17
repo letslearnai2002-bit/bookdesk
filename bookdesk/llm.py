@@ -14,7 +14,7 @@ PROVIDERS = {
     "gemini": (
         "https://generativelanguage.googleapis.com/v1beta/openai/",
         "GEMINI_API_KEY",
-        "gemini-3.8-flash",
+        "gemini-3.9-flash",
         "gemini-4-hydrogen",
     ),
     "openai": (None, "OPENAI_API_KEY", "gpt-5-mini", "gpt-5"),
