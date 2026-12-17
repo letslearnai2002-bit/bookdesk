@@ -1,4 +1,4 @@
-"""What evalkit needs from any agent: a function that takes a Case and returns an Output."""
+"""What evalkit needs from any agent (a function from Case to Output), and what a grader returns."""
 
 from dataclasses import dataclass, field
 
@@ -10,3 +10,10 @@ class Output:
     state: dict = field(default_factory=dict)  # anything to check afterwards, e.g. refunds
     input_tokens: int = 0
     output_tokens: int = 0
+
+
+@dataclass
+class Grade:
+    name: str
+    passed: bool
+    reason: str = ""
