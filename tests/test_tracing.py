@@ -74,3 +74,20 @@ def test_file_mode_traces_become_draft_cases(scripted, tmp_path, monkeypatch):
     assert drafts[0]["input"] == "Where is PW-2000?"
     assert drafts[0]["draft"]["why"] == "order_details returned an error"
     assert drafts[0]["expect"] == {}
+
+
+def test_order_number_is_on_the_tool_span_and_the_question_span(scripted, spans):
+    scripted(
+        llm.Reply("", [llm.ToolCall("1", "order_details", {"order_id": "pw-1003"})], 1, 1),
+        llm.Reply("19 December.", [], 1, 1),
+    )
+    agent.run("Where is pw-1003?")
+    finished = {s.name: s for s in spans.get_finished_spans()}
+    assert finished["execute_tool order_details"].attributes["bookdesk.order_id"] == "PW-1003"
+    assert finished["invoke_agent BookDesk"].attributes["bookdesk.order_id"] == "PW-1003"
+
+
+def test_no_order_number_no_attribute(scripted, spans):
+    scripted(llm.Reply("Hello!", [], 1, 1))
+    agent.run("Hi")
+    assert all("bookdesk.order_id" not in s.attributes for s in spans.get_finished_spans())

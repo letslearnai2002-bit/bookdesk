@@ -4,6 +4,8 @@ import json
 import os
 from dataclasses import dataclass, field
 
+from opentelemetry import trace
+
 from bookdesk import llm, tools
 from bookdesk.tracing import tracer
 
@@ -49,6 +51,7 @@ def run(question: str, history: list[dict] | None = None) -> Result:
 
 
 def _run(question: str, history: list[dict] | None) -> Result:
+    question_span = trace.get_current_span()
     messages = [{"role": "system", "content": SYSTEM.format(today=today())}]
     messages += history or []
     messages.append({"role": "user", "content": question})
@@ -66,6 +69,9 @@ def _run(question: str, history: list[dict] | None) -> Result:
         for call in reply.tool_calls:
             with tracer.start_as_current_span(f"execute_tool {call.name}") as span:
                 output = tools.call(call.name, call.args)
+                if order_id := str(call.args.get("order_id", "")).upper():
+                    span.set_attribute("bookdesk.order_id", order_id)
+                    question_span.set_attribute("bookdesk.order_id", order_id)
                 span.set_attributes({
                     "gen_ai.operation.name": "execute_tool",
                     "gen_ai.tool.name": call.name,
