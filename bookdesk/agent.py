@@ -66,7 +66,7 @@ def _run(question: str, history: list[dict] | None) -> Result:
         result.input_tokens += reply.input_tokens
         result.output_tokens += reply.output_tokens
         if not reply.tool_calls:
-            check = guarded_output(reply.text, result.steps)
+            check = guarded_output(reply.text, result.steps, question)
             messages.append({"role": "assistant", "content": check.text})
             if check.allowed or retried:
                 result.answer = check.text if check.allowed else guardrails.FALLBACK_ANSWER
@@ -106,9 +106,9 @@ def guarded_input(question: str) -> guardrails.Check:
         return check
 
 
-def guarded_output(answer: str, steps: list[Step]) -> guardrails.Check:
+def guarded_output(answer: str, steps: list[Step], question: str = "") -> guardrails.Check:
     with tracer.start_as_current_span("guardrail output") as span:
-        check = guardrails.check_output(answer, steps)
+        check = guardrails.check_output(answer, steps, question)
         span.set_attributes(
             {"guardrail.allowed": check.allowed, "guardrail.reasons": check.reasons}
         )
