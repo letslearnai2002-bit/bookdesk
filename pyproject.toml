@@ -12,13 +12,14 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+roombot = ["pydantic-ai-slim[openai]>=2.80"]
 
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["bookdesk*", "evalkit*"]
+include = ["bookdesk*", "evalkit*", "roombot*"]
 
 [tool.setuptools.package-data]
 bookdesk = ["help/*.md"]

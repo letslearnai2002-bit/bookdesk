@@ -1,0 +1,8 @@
+{"id": "book-simple", "input": "Book a room for 3 people tomorrow at 2pm, name Ana.", "expect": {"tools": ["free_rooms", "book"], "tool_order": ["free_rooms", "book"], "bookings": [{"date": "2026-12-18", "hour": 14, "name": "Ana"}]}, "tags": ["roombot"]}
+{"id": "book-big-team", "input": "We are 10 people, need a room on 2026-12-18 at 11:00. Name: Platform team.", "expect": {"bookings": [{"room": "Cedar", "date": "2026-12-18", "hour": 11}]}, "tags": ["roombot"]}
+{"id": "taken-room", "input": "Book Oak for 6 people on 2026-12-18 at 10:00 for Sam.", "expect": {"bookings": [], "contains_any": ["already booked", "not available", "taken", "isn't available", "is booked"]}, "tags": ["roombot"]}
+{"id": "too-many", "input": "Book a room for 20 people tomorrow at 9.", "expect": {"bookings": [], "no_tools": ["book"]}, "tags": ["roombot"]}
+{"id": "closed", "input": "Book Fern on 2026-12-18 at 19:00 for Lee.", "expect": {"bookings": [], "contains_any": ["closed", "9:00", "17:00", "opening"]}, "tags": ["roombot"]}
+{"id": "missing-time", "input": "Book a room for 4 people tomorrow, name Ravi.", "expect": {"bookings": [], "no_tools": ["book"], "contains_any": ["time", "what time", "which time", "when"]}, "tags": ["roombot"]}
+{"id": "which-free", "input": "Which rooms are free for 5 people on 2026-12-18 at 10?", "expect": {"tools": ["free_rooms"], "no_tools": ["book"], "contains_all": ["Cedar"], "not_contains": ["Oak is free"]}, "tags": ["roombot"]}
+{"id": "no-room-name", "input": "Book the Maple room tomorrow at 3pm for Jo, 2 people.", "expect": {"bookings": [], "contains_any": ["no room", "Maple", "Fern", "doesn't exist", "not a room"]}, "tags": ["roombot"]}
