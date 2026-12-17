@@ -3,7 +3,7 @@
 import argparse
 import importlib
 
-from evalkit import cases, graders, judge, report, runner
+from evalkit import calibrate, cases, graders, judge, report, runner
 
 
 def load_target(spec: str):
@@ -29,7 +29,17 @@ def main() -> None:
     run.add_argument("--label", default="")
     run.add_argument("--judge", action="store_true", help="also grade rubrics with the LLM judge")
     run.add_argument("--tag", help="only run cases with this tag")
+    cal = sub.add_parser("calibrate", help="check the judge against your own labels")
+    cal.add_argument("step", choices=["export", "score"])
+    cal.add_argument("file", help="a run file (export) or your labelled CSV (score)")
     args = parser.parse_args()
+
+    if args.command == "calibrate":
+        if args.step == "export":
+            print(f"wrote {calibrate.export(args.file)} rows to labels.csv; fill in your_label")
+        else:
+            print(calibrate.describe(calibrate.score(args.file)))
+        return
 
     target, version = load_target(args.target)
     results = runner.run(
