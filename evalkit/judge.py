@@ -22,14 +22,25 @@ extra friendly words are fine. Reply with JSON only:
 {{"reason": "<one sentence>", "verdict": "pass" or "fail"}}"""
 
 
+CHAT_PROMPT = """You are grading a whole conversation between a customer and a support assistant.
+
+{transcript}
+
+A good conversation: {rubric}
+
+Grade the assistant only, against that description. Reply with JSON only:
+{{"reason": "<one sentence>", "verdict": "pass" or "fail"}}"""
+
+
 def verdict(
     question: str,
     answer: str,
     rubric: str,
     complete: Callable[[str], str] = llm.complete,
     cache_dir: str | Path | None = ".evalcache/judge",
+    prompt: str | None = None,
 ) -> Grade:
-    prompt = PROMPT.format(question=question, answer=answer, rubric=rubric)
+    prompt = prompt or PROMPT.format(question=question, answer=answer, rubric=rubric)
     path = None
     if cache_dir:
         key = hashlib.sha256(f"{llm.judge_model()}\n{prompt}".encode()).hexdigest()[:24]
@@ -53,3 +64,8 @@ def verdict(
 def grade(case: Case, output: Output, **kwargs) -> list[Grade]:
     rubric = case.expect.get("rubric")
     return [verdict(case.input, output.answer, rubric, **kwargs)] if rubric else []
+
+
+def chat_verdict(transcript: str, rubric: str, **kwargs) -> Grade:
+    prompt = CHAT_PROMPT.format(transcript=transcript, rubric=rubric)
+    return verdict("", "", rubric, prompt=prompt, **kwargs)

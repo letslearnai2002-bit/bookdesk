@@ -48,6 +48,27 @@ def grades(case: Case, output: Output) -> list[Grade]:
     return [words_match_refunds(output)]
 
 
+class Session:
+    """One customer chatting with BookDesk, with a shop of their own."""
+
+    def __init__(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.db = f"{self.folder.name}/shop.db"
+        self.history: list[dict] = []
+        with shop.using_db(self.db):
+            shop.seed()
+
+    def send(self, message: str) -> str:
+        with shop.using_db(self.db):
+            result = agent.run(message, self.history)
+        self.history = result.messages[1:]
+        return result.answer
+
+    def state(self) -> dict:
+        with shop.using_db(self.db):
+            return {"refunds": shop.refunds()}
+
+
 def version() -> str:
     """Changes whenever BookDesk's code, help articles or model change, so the cache refreshes."""
     digest = hashlib.sha256(f"{llm.provider()}:{llm.model_for('agent')}".encode())
