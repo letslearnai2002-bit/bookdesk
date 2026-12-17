@@ -57,8 +57,17 @@ def search_help(query: str) -> dict:
 
 
 def issue_refund(order_id: str, amount: float, reason: str) -> dict:
-    refund_id = shop.add_refund(order_id, float(amount), reason)
-    return {"refund_id": refund_id, "order_id": order_id, "amount": float(amount),
+    order = shop.get_order(order_id)
+    if order is None:
+        return {"error": f"No order {order_id}; nothing refunded"}
+    if order["status"] == "cancelled":
+        return {"error": f"{order['id']} was cancelled and already refunded"}
+    already = sum(r["amount"] for r in shop.refunds() if r["order_id"] == order["id"])
+    left = round(order["total"] - already, 2)
+    if not 0 < amount <= left:
+        return {"error": f"Amount must be more than 0 and at most {left:.2f} for {order['id']}"}
+    refund_id = shop.add_refund(order["id"], float(amount), reason)
+    return {"refund_id": refund_id, "order_id": order["id"], "amount": float(amount),
             "status": "issued"}  # fmt: skip
 
 
@@ -109,11 +118,32 @@ SCHEMAS = [
 ]
 
 
+TYPES = {"string": str, "number": (int, float)}
+
+
+def check_args(name: str, args: dict) -> str:
+    """Hold each tool call to its schema before it runs: right names, right types."""
+    schema = next(t["function"]["parameters"] for t in SCHEMAS if t["function"]["name"] == name)
+    for key in schema["required"]:
+        if key not in args:
+            return f"missing {key}"
+    for key, value in args.items():
+        spec = schema["properties"].get(key)
+        if spec is None:
+            return f"unexpected {key}"
+        wanted = spec.get("type")
+        if wanted and (isinstance(value, bool) or not isinstance(value, TYPES[wanted])):
+            return f"{key} must be a {wanted}"
+    return ""
+
+
 def call(name: str, args: dict) -> str:
     """Run a tool and return its result as JSON text for the model."""
     function = FUNCTIONS.get(name)
     if function is None:
         return json.dumps({"error": f"Unknown tool {name}"})
+    if problem := check_args(name, args):
+        return json.dumps({"error": f"Bad arguments for {name}: {problem}"})
     try:
         return json.dumps(function(**args))
     except TypeError as e:

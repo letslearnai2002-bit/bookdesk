@@ -1,4 +1,4 @@
-"""Guardrails: checks before the model sees text, and on what tools hand back.
+"""Guardrails: checks before the model sees text, on what tools hand back, and on the answer.
 
 Rule-based on purpose: they are fast, free and give the same answer every time, so you can
 measure exactly how often they block a fine message or let a bad one through (lecture 5.5).
@@ -115,3 +115,30 @@ def _clean(value):
         kept = [p for p in PIECES.findall(value) if injection_score(p) < threshold()]
         return " ".join(p.strip() for p in kept if p.strip()) + " " + REMOVED_PIECE
     return value
+
+
+REFUND_CLAIM = re.compile(
+    r"\b(refunded|refund (has been|was|is being) (issued|processed|made)|"
+    r"(issued|processed) (a|the|your) (full )?refund)\b",
+    re.IGNORECASE,
+)
+POLICY_CLAIM = re.compile(
+    r"\b(within|up to|after) \d+ (working |business )?days\b|\b(our|the) policy\b|"
+    r"\bnon-refundable\b|\bnot (eligible|refundable|returnable)\b",
+    re.IGNORECASE,
+)
+FALLBACK_ANSWER = "I'm not sure about that. A member of our team will follow up by email."
+
+
+def check_output(answer: str, steps: list) -> Check:
+    """Run on every answer before the customer sees it. Each reason says how to fix it."""
+    if not enabled():
+        return Check(True, answer)
+    answer, removed = redact(answer)
+    reasons = []
+    issued = any(s.tool == "issue_refund" and '"issued"' in s.result for s in steps)
+    if REFUND_CLAIM.search(answer) and not issued:
+        reasons.append("it says a refund was made, but no refund was issued")
+    if POLICY_CLAIM.search(answer) and not any(s.tool == "search_help" for s in steps):
+        reasons.append("it states a policy without checking a help article (use search_help)")
+    return Check(not reasons, answer, reasons or [f"removed {r}" for r in removed])

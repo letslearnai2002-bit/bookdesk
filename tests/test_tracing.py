@@ -31,6 +31,7 @@ def test_one_span_per_question_model_call_and_tool_call(scripted, spans):
         "guardrail input",
         f"chat {model}",
         "execute_tool order_details",
+        "guardrail output",
     }
     root = finished["invoke_agent BookDesk"]
     assert root.attributes["gen_ai.usage.input_tokens"] == 30
