@@ -62,6 +62,7 @@ def span_record(span) -> dict:
         "parent_id": format(span.parent.span_id, "016x") if span.parent else None,
         "name": span.name,
         "start": span.start_time,
+        "end": span.end_time,
         "attributes": dict(span.attributes or {}),
     }
 
