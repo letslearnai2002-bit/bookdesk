@@ -3,7 +3,7 @@
 import argparse
 import importlib
 
-from evalkit import calibrate, cases, graders, judge, report, runner
+from evalkit import calibrate, cases, graders, judge, report, runner, simulate
 
 
 def load_target(spec: str):
@@ -38,7 +38,21 @@ def main() -> None:
     cal = sub.add_parser("calibrate", help="check the judge against your own labels")
     cal.add_argument("step", choices=["export", "score"])
     cal.add_argument("file", help="a run file (export) or your labelled CSV (score)")
+    conv = sub.add_parser("converse", help="chat with a simulated customer, then judge the chat")
+    conv.add_argument("scenarios")
+    conv.add_argument("--target", default="evals.bookdesk_target:Session")
     args = parser.parse_args()
+
+    if args.command == "converse":
+        new_session = load_target(args.target)[0]
+        chats = [simulate.converse(s, new_session()) for s in simulate.load(args.scenarios)]
+        for chat in chats:
+            print(f"\n{'PASS' if chat.passed else 'FAIL'} {chat.scenario.id}")
+            print(simulate.transcript(chat.turns))
+            for g in chat.grades:
+                print(f"  {g.name}: {'ok' if g.passed else 'FAIL'} {g.reason}")
+        print(f"\n{sum(c.passed for c in chats)}/{len(chats)} conversations passed")
+        return
 
     if args.command == "calibrate":
         if args.step == "export":

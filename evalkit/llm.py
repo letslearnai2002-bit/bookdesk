@@ -27,8 +27,8 @@ def judge_model() -> str:
     return os.environ.get("JUDGE_MODEL") or PROVIDERS[provider()][2]
 
 
-def complete(prompt: str) -> str:
-    """One prompt in, JSON text out."""
+def complete(prompt: str, json_mode: bool = True) -> str:
+    """One prompt in, text out (JSON unless json_mode is False)."""
     base_url, key_var, _ = PROVIDERS[provider()]
     key = os.environ.get(key_var) if key_var else "ollama"
     if not key:
@@ -37,6 +37,6 @@ def complete(prompt: str) -> str:
     response = client.chat.completions.create(
         model=judge_model(),
         messages=[{"role": "user", "content": prompt}],
-        response_format={"type": "json_object"},
+        **({"response_format": {"type": "json_object"}} if json_mode else {}),
     )
     return response.choices[0].message.content or ""
