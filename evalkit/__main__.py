@@ -2,6 +2,7 @@
 
 import argparse
 import importlib
+import sys
 
 from evalkit import calibrate, cases, graders, judge, report, runner, simulate
 
@@ -35,6 +36,9 @@ def main() -> None:
     run.add_argument("--label", default="")
     run.add_argument("--judge", action="store_true", help="also grade rubrics with the LLM judge")
     run.add_argument("--tag", help="only run cases with this tag")
+    run.add_argument("--max-cost", type=float, help="stop starting cases after this many dollars")
+    run.add_argument("--retry-failed", action="store_true", help="re-run failed cases once")
+    run.add_argument("--min-pass", type=float, help="exit 1 if clearly below this rate (0-1)")
     cal = sub.add_parser("calibrate", help="check the judge against your own labels")
     cal.add_argument("step", choices=["export", "score"])
     cal.add_argument("file", help="a run file (export) or your labelled CSV (score)")
@@ -62,17 +66,23 @@ def main() -> None:
         return
 
     target, version, extra = load_target(args.target)
+    options = {"workers": args.workers, "version": version, "grade": grader(extra, args.judge),
+               "budget": runner.Budget(args.max_cost)}  # fmt: skip
     results = runner.run(
         [c for c in cases.load(args.dataset) if not args.tag or args.tag in c.tags],
         target,
         repeats=args.repeats,
-        workers=args.workers,
-        version=version,
         cache_dir=None if args.no_cache else ".evalcache",
-        grade=grader(extra, args.judge),
+        **options,
     )
+    if args.retry_failed:
+        results = runner.retry_failed(results, target, **options)
     print(report.summary(results))
     print(f"\nsaved {report.save(results, label=args.label)}")
+    if args.min_pass is not None:
+        ok, message = report.verdict(results, args.min_pass)
+        print(message)
+        sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

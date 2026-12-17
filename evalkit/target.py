@@ -10,6 +10,7 @@ class Output:
     state: dict = field(default_factory=dict)  # anything to check afterwards, e.g. refunds
     input_tokens: int = 0
     output_tokens: int = 0
+    model: str = ""  # for the cost; see evalkit/prices.py
 
 
 @dataclass
