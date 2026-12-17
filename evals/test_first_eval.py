@@ -18,6 +18,12 @@ CASES = [
     ("When will order PW-1002 arrive?", ["no estimated", "not been scanned", "no date"]),
     ("How much was order PW-1004?", ["64"]),
     ("Please check order PW-1007 for me.", ["gift wrap"]),
+    # Practice 1: five more, the last one expected to fail (the made-up-date flaw)
+    ("Can I return a book I bought in the sale?", ["yes", "can return", "can be returned"]),
+    ("Do I have to pay for return postage?", ["free"]),
+    ("My ebook file won't open.", ["new link", "resend", "another link"]),
+    ("Whose name is on PW-1008?", ["Daniel"]),
+    ("PW-1010: give me the exact delivery date.", ["2 to 4", "2-4"]),
 ]
 
 
