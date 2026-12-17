@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: evals-${{ github.ref }}
@@ -36,6 +37,25 @@ jobs:
         run: >-
           .venv/bin/python -m evalkit run datasets/quick.jsonl --workers 2 --no-cache
           --retry-failed --max-cost 0.50 --min-pass 0.7 --label ci | tee eval-report.txt
+      - name: Write the comment
+        if: always()
+        run: .venv/bin/python scripts/pr_comment.py eval-report.txt > comment.md
+      - name: Post or update the comment
+        if: always()
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const body = require("fs").readFileSync("comment.md", "utf8");
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { owner, repo, issue_number });
+            const old = comments.find(c => c.body.startsWith("<!-- evalkit -->"));
+            if (old) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
