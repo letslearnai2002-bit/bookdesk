@@ -8,3 +8,5 @@ __pycache__/
 .evalcache/
 runs/
 labels*.csv
+traces.jsonl
+datasets/drafts.jsonl
