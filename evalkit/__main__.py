@@ -4,7 +4,7 @@ import argparse
 import importlib
 import sys
 
-from evalkit import calibrate, cases, graders, judge, report, runner, simulate
+from evalkit import calibrate, cases, compare, graders, judge, report, runner, simulate
 
 
 def load_target(spec: str):
@@ -42,10 +42,17 @@ def main() -> None:
     cal = sub.add_parser("calibrate", help="check the judge against your own labels")
     cal.add_argument("step", choices=["export", "score"])
     cal.add_argument("file", help="a run file (export) or your labelled CSV (score)")
+    cmp = sub.add_parser("compare", help="compare two saved runs of the same test set")
+    cmp.add_argument("old")
+    cmp.add_argument("new")
     conv = sub.add_parser("converse", help="chat with a simulated customer, then judge the chat")
     conv.add_argument("scenarios")
     conv.add_argument("--target", default="evals.bookdesk_target:Session")
     args = parser.parse_args()
+
+    if args.command == "compare":
+        print(compare.compare(args.old, args.new))
+        return
 
     if args.command == "converse":
         new_session = load_target(args.target)[0]
