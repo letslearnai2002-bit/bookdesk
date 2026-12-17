@@ -24,6 +24,7 @@ def run(case: Case) -> Output:
             state={"refunds": shop.refunds()},
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
+            model=llm.model_for("agent"),
         )
 
 

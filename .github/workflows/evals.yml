@@ -1,0 +1,51 @@
+# Lecture 6.1: run the quick test set on every pull request.
+# Needs one repository secret: GEMINI_API_KEY (Settings > Secrets and variables > Actions).
+name: evals
+
+on:
+  pull_request:
+    paths: ["bookdesk/**", "evalkit/**", "evals/**", "datasets/**", ".github/workflows/evals.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick-set:
+    # Pull requests from forks get no secrets, so there is no key to call the model with.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOOKDESK_PROVIDER: gemini
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install
+        run: uv venv --python 3.12 && uv pip install -e ".[dev]"
+      - name: Unit tests (no model calls)
+        run: .venv/bin/python -m pytest -q
+      - name: Quick set
+        # Fail only when clearly below 70%, after re-running failures once; stop at $0.50.
+        # shell: bash turns on pipefail, so the `| tee` below cannot hide a failing run.
+        shell: bash
+        run: >-
+          .venv/bin/python -m evalkit run datasets/quick.jsonl --workers 2 --no-cache
+          --retry-failed --max-cost 0.50 --min-pass 0.7 --label ci | tee eval-report.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-report
+          path: |
+            eval-report.txt
+            runs/
+
+  from-a-fork:
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::Evals skipped. Pull requests from forks get no API key; a maintainer runs them after review."
