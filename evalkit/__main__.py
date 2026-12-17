@@ -1,9 +1,9 @@
-"""python -m evalkit run DATASET --target module:function [--repeats N] [--workers N]"""
+"""python -m evalkit run DATASET --target module:function [--judge] [--repeats N] [--workers N]"""
 
 import argparse
 import importlib
 
-from evalkit import cases, report, runner
+from evalkit import cases, graders, judge, report, runner
 
 
 def load_target(spec: str):
@@ -11,6 +11,10 @@ def load_target(spec: str):
     module = importlib.import_module(module_name)
     version = getattr(module, "version", lambda: "")()
     return getattr(module, function or "run"), version
+
+
+def with_judge(case, output):
+    return graders.grade(case, output) + judge.grade(case, output)
 
 
 def main() -> None:
@@ -23,6 +27,7 @@ def main() -> None:
     run.add_argument("--workers", type=int, default=4, help="calls at once (free tier: 2)")
     run.add_argument("--no-cache", action="store_true")
     run.add_argument("--label", default="")
+    run.add_argument("--judge", action="store_true", help="also grade rubrics with the LLM judge")
     run.add_argument("--tag", help="only run cases with this tag")
     args = parser.parse_args()
 
@@ -34,6 +39,7 @@ def main() -> None:
         workers=args.workers,
         version=version,
         cache_dir=None if args.no_cache else ".evalcache",
+        grade=with_judge if args.judge else graders.grade,
     )
     print(report.summary(results))
     print(f"\nsaved {report.save(results, label=args.label)}")
