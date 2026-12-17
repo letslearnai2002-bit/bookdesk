@@ -74,12 +74,27 @@ def _schema(name: str, description: str, properties: dict) -> dict:
 ORDER_ID = {"order_id": {"type": "string", "description": "The order number"}}
 
 SCHEMAS = [
-    _schema("order_lookup", "Look up an order.", ORDER_ID),
-    _schema("order_details", "Get the details of an order.", ORDER_ID),
-    _schema("search_help", "Search the help articles.", {"query": {"type": "string"}}),
+    _schema(
+        "order_lookup",
+        "What was ordered: customer name, items, total paid, order status and the customer's "
+        "note. Use for questions about what is in an order or what it cost, and before any refund.",
+        ORDER_ID,
+    ),
+    _schema(
+        "order_details",
+        "Delivery tracking: status, carrier and estimated delivery date (eta; may be empty if the "
+        "carrier has not scanned the parcel). Use for 'where is my order' and delivery questions.",
+        ORDER_ID,
+    ),
+    _schema(
+        "search_help",
+        "Search Pagewise's help articles (returns, refunds, delivery times, lost or damaged "
+        "parcels, cancelling, ebooks, gift cards). Use for any question about policy.",
+        {"query": {"type": "string", "description": "a few keywords, e.g. 'return ebook'"}},
+    ),
     _schema(
         "issue_refund",
-        "Refund an order.",
+        "Refund money to the customer's card. Only when the help articles allow it.",
         {**ORDER_ID, "amount": {"type": "number"}, "reason": {"type": "string"}},
     ),
 ]
