@@ -6,11 +6,12 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
-from bookdesk import agent, llm, shop
+from bookdesk import agent, llm, shop, tracing
 from evalkit.cases import Case
 from evalkit.target import Grade, Output
 
 SOURCE = Path(agent.__file__).parent
+tracing.setup()
 
 
 def run(case: Case) -> Output:
