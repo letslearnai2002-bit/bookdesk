@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass, field
 
 from bookdesk import llm, tools
+from bookdesk.tracing import tracer
 
 SYSTEM = """You are BookDesk, the customer-support assistant for Pagewise, an online bookshop.
 Today is {today}. Use the tools to help with orders, deliveries, returns and refunds.
@@ -34,13 +35,26 @@ def today() -> str:
 
 
 def run(question: str, history: list[dict] | None = None) -> Result:
+    with tracer.start_as_current_span("invoke_agent BookDesk") as span:
+        span.set_attribute("input.value", question)
+        result = _run(question, history)
+        span.set_attributes({
+            "gen_ai.operation.name": "invoke_agent",
+            "output.value": result.answer,
+            "gen_ai.usage.input_tokens": result.input_tokens,
+            "gen_ai.usage.output_tokens": result.output_tokens,
+        })  # fmt: skip
+        return result
+
+
+def _run(question: str, history: list[dict] | None) -> Result:
     messages = [{"role": "system", "content": SYSTEM.format(today=today())}]
     messages += history or []
     messages.append({"role": "user", "content": question})
     result = Result(answer="", messages=messages)
 
     for _ in range(MAX_STEPS):
-        reply = llm.chat(messages, tools=tools.SCHEMAS)
+        reply = traced_chat(messages)
         result.input_tokens += reply.input_tokens
         result.output_tokens += reply.output_tokens
         if not reply.tool_calls:
@@ -49,12 +63,36 @@ def run(question: str, history: list[dict] | None = None) -> Result:
             return result
         messages.append(assistant_tool_message(reply))
         for call in reply.tool_calls:
-            output = tools.call(call.name, call.args)
+            with tracer.start_as_current_span(f"execute_tool {call.name}") as span:
+                output = tools.call(call.name, call.args)
+                span.set_attributes({
+                    "gen_ai.operation.name": "execute_tool",
+                    "gen_ai.tool.name": call.name,
+                    "input.value": json.dumps(call.args),
+                    "output.value": output,
+                })  # fmt: skip
             result.steps.append(Step(call.name, call.args, output))
             messages.append({"role": "tool", "tool_call_id": call.id, "content": output})
 
     result.answer = "Sorry, I could not finish that. A member of our team will follow up."
     return result
+
+
+def traced_chat(messages: list[dict]) -> llm.Reply:
+    model = llm.model_for("agent")
+    with tracer.start_as_current_span(f"chat {model}") as span:
+        reply = llm.chat(messages, tools=tools.SCHEMAS)
+        asked = [{"tool": c.name, "args": c.args} for c in reply.tool_calls]
+        span.set_attributes({
+            "gen_ai.operation.name": "chat",
+            "gen_ai.provider.name": llm.provider(),
+            "gen_ai.request.model": model,
+            "gen_ai.usage.input_tokens": reply.input_tokens,
+            "gen_ai.usage.output_tokens": reply.output_tokens,
+            "input.value": json.dumps(messages[-1], default=str),
+            "output.value": reply.text or json.dumps(asked),
+        })  # fmt: skip
+        return reply
 
 
 def assistant_tool_message(reply: llm.Reply) -> dict:

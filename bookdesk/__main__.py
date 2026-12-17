@@ -2,7 +2,7 @@
 
 import argparse
 
-from bookdesk import agent, llm, shop
+from bookdesk import agent, llm, shop, tracing
 
 
 def show(result: agent.Result) -> None:
@@ -20,6 +20,7 @@ def main() -> None:
     ask.add_argument("question")
     sub.add_parser("chat", help="chat in the terminal (empty line to quit)")
     args = parser.parse_args()
+    tracing.setup()
 
     if args.command == "seed":
         shop.seed()
