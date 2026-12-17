@@ -74,3 +74,23 @@ def test_summary_and_save(tmp_path):
     text = report.summary(results)
     assert "Pass rate: 0/1" in text and "a (run 1): contains_any" in text
     assert report.save(results, tmp_path).exists()
+
+
+def test_wilson_range_is_wide_for_ten_cases():
+    low, high = report.wilson(8, 10)
+    assert 0.45 < low < 0.5 and 0.9 < high < 0.95
+    narrow_low, narrow_high = report.wilson(80, 100)
+    assert narrow_high - narrow_low < high - low
+
+
+def test_summary_lists_flaky_cases():
+    answers = iter(["yes", "no", "yes"])
+    results = runner.run(
+        [Case("a", "q", {"contains_any": ["yes"]})],
+        lambda c: out(next(answers)),
+        repeats=3,
+        workers=1,
+        cache_dir=None,
+    )
+    text = report.summary(results)
+    assert "flaky: a passed 2/3" in text and "probably between" in text
