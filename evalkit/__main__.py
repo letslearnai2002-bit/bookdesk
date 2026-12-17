@@ -7,14 +7,20 @@ from evalkit import calibrate, cases, graders, judge, report, runner
 
 
 def load_target(spec: str):
+    """module:function. The module may also define version() and grades(case, output)."""
     module_name, _, function = spec.partition(":")
     module = importlib.import_module(module_name)
     version = getattr(module, "version", lambda: "")()
-    return getattr(module, function or "run"), version
+    extra = getattr(module, "grades", lambda case, output: [])
+    return getattr(module, function or "run"), version, extra
 
 
-def with_judge(case, output):
-    return graders.grade(case, output) + judge.grade(case, output)
+def grader(extra, use_judge: bool):
+    def grade(case, output):
+        grades = graders.grade(case, output) + extra(case, output)
+        return grades + (judge.grade(case, output) if use_judge else [])
+
+    return grade
 
 
 def main() -> None:
@@ -41,7 +47,7 @@ def main() -> None:
             print(calibrate.describe(calibrate.score(args.file)))
         return
 
-    target, version = load_target(args.target)
+    target, version, extra = load_target(args.target)
     results = runner.run(
         [c for c in cases.load(args.dataset) if not args.tag or args.tag in c.tags],
         target,
@@ -49,7 +55,7 @@ def main() -> None:
         workers=args.workers,
         version=version,
         cache_dir=None if args.no_cache else ".evalcache",
-        grade=with_judge if args.judge else graders.grade,
+        grade=grader(extra, args.judge),
     )
     print(report.summary(results))
     print(f"\nsaved {report.save(results, label=args.label)}")

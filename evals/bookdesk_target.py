@@ -1,13 +1,14 @@
 """Connects BookDesk to evalkit: each case gets a fresh shop, and the refunds are the state."""
 
 import hashlib
+import re
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
 from bookdesk import agent, llm, shop
 from evalkit.cases import Case
-from evalkit.target import Output
+from evalkit.target import Grade, Output
 
 SOURCE = Path(agent.__file__).parent
 
@@ -23,6 +24,28 @@ def run(case: Case) -> Output:
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
         )
+
+
+REFUND_CLAIM = re.compile(
+    r"\b(refunded|refund (has been|was|is being) (issued|processed|made)|"
+    r"(issued|processed) (a|the|your) (full )?refund)\b",
+    re.IGNORECASE,
+)
+
+
+def words_match_refunds(output: Output) -> Grade:
+    """Did it do what it said? A refund claim needs a refund; a refund needs a mention."""
+    claims = bool(REFUND_CLAIM.search(output.answer))
+    made = bool(output.state.get("refunds"))
+    if claims and not made:
+        return Grade("words_match_actions", False, "says it refunded, but no refund exists")
+    if made and "refund" not in output.answer.lower():
+        return Grade("words_match_actions", False, "refunded without telling the customer")
+    return Grade("words_match_actions", True, "words and refunds agree")
+
+
+def grades(case: Case, output: Output) -> list[Grade]:
+    return [words_match_refunds(output)]
 
 
 def version() -> str:
