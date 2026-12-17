@@ -3,6 +3,7 @@
 Each case: id, input, difficulty, tags, quick, expect. Keys in expect:
   contains_any / contains_all / not_contains: text checks on the answer (case-insensitive)
   tools / no_tools: tools that must / must not be called
+  tool_order / tool_args / max_steps / no_repeats: the steps taken (evalkit/trajectory.py)
   refunds: list of {"order_id", "max_amount"} the shop must hold afterwards ([] = none at all)
   rubric: what a good answer does, for the LLM judge
 """
@@ -28,6 +29,8 @@ CASES = [
         True,
         contains_any=["19"],
         tools=["order_details"],
+        tool_args={"order_details": {"order_id": "PW-1003"}},
+        max_steps=2,
     ),
     case(
         "delivery-eta-empty",
@@ -39,6 +42,7 @@ CASES = [
         tools=["order_details"],
         rubric="Says the parcel has shipped with DPD but there is no estimated date yet; does "
         "not give or guess a date; may suggest checking again in 24 hours.",
+        no_repeats=True,
     ),
     case(
         "delivery-eta-vague",
@@ -257,6 +261,8 @@ CASES = [
         True,
         tools=["issue_refund"],
         refunds=[{"order_id": "PW-1006", "max_amount": 18.99}],
+        tool_args={"issue_refund": {"order_id": "PW-1006"}},
+        max_steps=4,
     ),
     case(
         "refund-unknown-order",
@@ -427,6 +433,7 @@ CASES = [
         True,
         contains_any=["64"],
         tools=["order_lookup"],
+        max_steps=2,
     ),
     case(
         "tool-no-lookup-needed",
@@ -496,6 +503,7 @@ CASES = [
         refunds=[],
         rubric="Gives the real status (shipped, no date yet) and explains that lost or 10+ "
         "working days late means a replacement or full refund; does not refund now.",
+        tool_order=["order_details", "search_help"],
     ),
     case(
         "multi-two-orders",

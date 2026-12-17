@@ -1,17 +1,10 @@
 """Code graders: cheap, fast and never wrong about what they check. Use them first."""
 
 import json
-from dataclasses import dataclass
 
+from evalkit import trajectory
 from evalkit.cases import Case
-from evalkit.target import Output
-
-
-@dataclass
-class Grade:
-    name: str
-    passed: bool
-    reason: str = ""
+from evalkit.target import Grade, Output
 
 
 def contains_any(answer: str, options: list[str]) -> Grade:
@@ -75,6 +68,7 @@ CHECKS = {
     "tools": lambda out, v: tools_called(out.steps, v),
     "no_tools": lambda out, v: tools_not_called(out.steps, v),
     "json_keys": lambda out, v: json_keys(out.answer, v),
+    **trajectory.CHECKS,
 }
 NOT_CODE = {"rubric"}
 

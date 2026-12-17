@@ -28,3 +28,12 @@ def test_bad_lines_and_duplicates_are_reported(tmp_path):
     bad.write_text("{not json}\n")
     with pytest.raises(ValueError, match="line 1"):
         cases.load(bad)
+
+
+def test_every_expect_key_has_a_grader():
+    from evalkit import graders
+    from evalkit.target import Output
+
+    for case in cases.load(DATASETS / "bookdesk.jsonl"):
+        for g in graders.grade(case, Output("", state={"refunds": []})):
+            assert "no grader" not in g.reason, (case.id, g.reason)
