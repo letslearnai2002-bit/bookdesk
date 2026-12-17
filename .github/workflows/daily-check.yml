@@ -1,0 +1,53 @@
+# Lecture 6.3: judge a sample of yesterday's real conversations from Langfuse every morning,
+# and a whole week every Monday. Secrets: GEMINI_API_KEY, LANGFUSE_PUBLIC_KEY,
+# LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL, and optionally ALERT_WEBHOOK_URL (Slack or Discord).
+name: daily-check
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "How many hours back to look"
+        default: "24"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOOKDESK_PROVIDER: gemini
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+      ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install
+        run: uv venv --python 3.12 && uv pip install -e .
+      - name: Pick the window
+        id: window
+        env:
+          HOURS_INPUT: ${{ inputs.hours }}
+        run: |
+          if [ -n "$HOURS_INPUT" ]; then echo "hours=$HOURS_INPUT" >> "$GITHUB_OUTPUT"
+          elif [ "$(date -u +%u)" = "1" ]; then echo "hours=168" >> "$GITHUB_OUTPUT"
+          else echo "hours=24" >> "$GITHUB_OUTPUT"; fi
+      - name: Judge a sample and alert
+        run: >-
+          .venv/bin/python scripts/daily_check.py langfuse --hours ${{ steps.window.outputs.hours }}
+          --sample 20 --report report.md
+      - name: Show the report on the run page
+        if: always()
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report
+          path: report.md
