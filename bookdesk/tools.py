@@ -21,8 +21,17 @@ def order_details(order_id: str) -> dict:
     order = shop.get_order(order_id)
     if order is None:
         return {"error": f"No order {order_id}"}
+    eta = order["eta"]
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", eta):
+        note = "Exact date from the carrier." if order["status"] == "shipped" else "Delivered on."
+    elif eta:
+        note = f"No exact date: the carrier only says '{eta}'. Do not name a day."
+        eta = None
+    else:
+        note = "No date yet: the carrier has not scanned the parcel. Do not guess a date."
+        eta = None
     return {"id": order["id"], "status": order["status"], "carrier": order["carrier"],
-            "eta": order["eta"]}  # fmt: skip
+            "eta": eta, "eta_note": note}  # fmt: skip
 
 
 STOPWORDS = set(

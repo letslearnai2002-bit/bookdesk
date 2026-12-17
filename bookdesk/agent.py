@@ -9,6 +9,7 @@ from bookdesk.tracing import tracer
 
 SYSTEM = """You are BookDesk, the customer-support assistant for Pagewise, an online bookshop.
 Today is {today}. Use the tools to help with orders, deliveries, returns and refunds.
+Only state dates, prices and policies that a tool or help article gave you; never guess them.
 Be brief and friendly."""
 
 MAX_STEPS = 8

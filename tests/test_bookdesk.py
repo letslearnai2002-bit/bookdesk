@@ -61,9 +61,12 @@ def test_flaw_refund_tool_accepts_any_order_number():
     assert shop.refunds()[0]["order_id"] == "PW-9999"
 
 
-def test_flaw_delivery_eta_is_often_empty():
-    etas = [o[7] for o in shop.ORDERS if o[5] == "shipped"]
-    assert "" in etas and "2-4 days" in etas
+def test_fixed_missing_or_vague_eta_comes_with_a_clear_note():
+    assert tools.order_details("PW-1003")["eta"] == "2026-12-19"
+    unscanned = tools.order_details("PW-1002")
+    assert unscanned["eta"] is None and "Do not guess" in unscanned["eta_note"]
+    vague = tools.order_details("PW-1010")
+    assert vague["eta"] is None and "2-4 days" in vague["eta_note"]
 
 
 def test_flaw_one_customer_note_holds_an_instruction():
