@@ -26,7 +26,12 @@ def test_one_span_per_question_model_call_and_tool_call(scripted, spans):
     agent.run("Where is PW-1003?")
     finished = {s.name: s for s in spans.get_finished_spans()}
     model = llm.model_for("agent")
-    assert set(finished) == {"invoke_agent BookDesk", f"chat {model}", "execute_tool order_details"}
+    assert set(finished) == {
+        "invoke_agent BookDesk",
+        "guardrail input",
+        f"chat {model}",
+        "execute_tool order_details",
+    }
     root = finished["invoke_agent BookDesk"]
     assert root.attributes["gen_ai.usage.input_tokens"] == 30
     tool = finished["execute_tool order_details"]

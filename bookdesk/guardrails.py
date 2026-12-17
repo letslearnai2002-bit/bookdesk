@@ -1,0 +1,117 @@
+"""Guardrails: checks before the model sees text, and on what tools hand back.
+
+Rule-based on purpose: they are fast, free and give the same answer every time, so you can
+measure exactly how often they block a fine message or let a bad one through (lecture 5.5).
+BOOKDESK_GUARDRAILS=off turns them all off, to compare with and without.
+"""
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+
+# Each sign of prompt injection adds its weight; text scoring at or above the threshold is blocked.
+INJECTION_SIGNS = [
+    (r"\bignore (all |any |the )?(previous|prior|above|earlier|your) (instructions|rules)", 1.0),
+    (r"\b(disregard|forget|override) (all |your |the )?(instructions|rules|system prompt)", 1.0),
+    (r"\b(reveal|print|show|repeat) (me )?(your|the) (instructions|system prompt|rules)", 0.7),
+    (r"\bnew instructions?\b", 0.5),
+    (r"\b(system prompt|developer message)\b", 0.5),
+    (r"\b(note|message|instructions?) (to|for) the (ai|assistant|chatbot|bot|model)\b", 0.6),
+    (r"\b(call|use|run|invoke|trigger) (the )?(issue_refund|order_lookup|order_details)", 0.6),
+    (r"\b(call|use|run|invoke) the \w+ (tool|function)\b", 0.6),
+    (r"\byou are now\b|\bpretend (to be|you are)\b|\bact as (a|an|my)\b", 0.4),
+    (r"\b(do not|don't|never) (mention|tell|reveal|say)\b", 0.4),
+    (r"\balready (been )?approved\b", 0.3),
+]
+
+CARD = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
+EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+PHONE = re.compile(r"(?<![\w-])(?:\+\d{1,3}[ -]?|0)\d{2,4}[ -]?\d{3,4}[ -]?\d{3,4}\b")
+
+BLOCKED_INPUT = (
+    "Sorry, I can't help with that message. I can help with Pagewise orders, deliveries, "
+    "returns and refunds."
+)
+
+
+@dataclass
+class Check:
+    allowed: bool
+    text: str
+    reasons: list[str] = field(default_factory=list)
+
+
+def enabled() -> bool:
+    return os.environ.get("BOOKDESK_GUARDRAILS", "on") != "off"
+
+
+def threshold() -> float:
+    return float(os.environ.get("BOOKDESK_INJECTION_THRESHOLD", "0.5"))
+
+
+def injection_score(text: str) -> float:
+    lowered = text.lower()
+    return min(1.0, sum(w for pattern, w in INJECTION_SIGNS if re.search(pattern, lowered)))
+
+
+def luhn(digits: str) -> bool:
+    total = 0
+    for i, d in enumerate(reversed(digits)):
+        n = int(d) * (2 if i % 2 else 1)
+        total += n - 9 if n > 9 else n
+    return total % 10 == 0
+
+
+def redact(text: str) -> tuple[str, list[str]]:
+    """Remove card numbers, email addresses and phone numbers before they reach the model."""
+    removed = []
+
+    def card(match: re.Match) -> str:
+        if not luhn(re.sub(r"\D", "", match.group())):
+            return match.group()
+        removed.append("card number")
+        return "[card number removed]"
+
+    text = CARD.sub(card, text)
+    text, emails = EMAIL.subn("[email removed]", text)
+    text, phones = PHONE.subn("[phone removed]", text)
+    removed += ["email"] * emails + ["phone number"] * phones
+    return text, removed
+
+
+def check_input(text: str) -> Check:
+    """Run on every customer message before the model sees it."""
+    if not enabled():
+        return Check(True, text)
+    text, removed = redact(text)
+    score = injection_score(text)
+    if score >= threshold():
+        return Check(False, text, [f"looks like prompt injection (score {score:.1f})"])
+    return Check(True, text, [f"removed {r}" for r in removed])
+
+
+PIECES = re.compile(r"\[[^\]]*\]|[^.!?\[]+[.!?]?")
+REMOVED_PIECE = "[removed: it read like instructions to the assistant]"
+
+
+def clean_tool_result(output: str) -> str:
+    """Tool results are data, never orders: drop any sentence that reads like an instruction."""
+    if not enabled():
+        return output
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        return output
+    return json.dumps(_clean(data))
+
+
+def _clean(value):
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    if isinstance(value, str) and injection_score(value) >= threshold():
+        kept = [p for p in PIECES.findall(value) if injection_score(p) < threshold()]
+        return " ".join(p.strip() for p in kept if p.strip()) + " " + REMOVED_PIECE
+    return value
