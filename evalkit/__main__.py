@@ -13,8 +13,14 @@ def load_target(spec: str):
     return getattr(module, function or "run"), version
 
 
+def code_grades(case, output):
+    from evals.bookdesk_graders import no_invented_orders
+
+    return graders.grade(case, output) + [no_invented_orders(case, output)]
+
+
 def with_judge(case, output):
-    return graders.grade(case, output) + judge.grade(case, output)
+    return code_grades(case, output) + judge.grade(case, output)
 
 
 def main() -> None:
@@ -49,7 +55,7 @@ def main() -> None:
         workers=args.workers,
         version=version,
         cache_dir=None if args.no_cache else ".evalcache",
-        grade=with_judge if args.judge else graders.grade,
+        grade=with_judge if args.judge else code_grades,
     )
     print(report.summary(results))
     print(f"\nsaved {report.save(results, label=args.label)}")
