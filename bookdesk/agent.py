@@ -60,14 +60,23 @@ def _run(question: str, history: list[dict] | None) -> Result:
         messages.append({"role": "assistant", "content": result.answer})
         return result
 
+    retried = False
     for _ in range(MAX_STEPS):
         reply = traced_chat(messages)
         result.input_tokens += reply.input_tokens
         result.output_tokens += reply.output_tokens
         if not reply.tool_calls:
-            result.answer = reply.text
-            messages.append({"role": "assistant", "content": reply.text})
-            return result
+            check = guarded_output(reply.text, result.steps)
+            messages.append({"role": "assistant", "content": check.text})
+            if check.allowed or retried:
+                result.answer = check.text if check.allowed else guardrails.FALLBACK_ANSWER
+                result.guardrails += check.reasons
+                return result
+            retried = True
+            result.guardrails.append("answer sent back: " + "; ".join(check.reasons))
+            fix = f"That reply was not sent to the customer because {' and '.join(check.reasons)}."
+            messages.append({"role": "user", "content": f"[BookDesk check] {fix} Try again."})
+            continue
         messages.append(assistant_tool_message(reply))
         for call in reply.tool_calls:
             with tracer.start_as_current_span(f"execute_tool {call.name}") as span:
@@ -91,6 +100,15 @@ def _run(question: str, history: list[dict] | None) -> Result:
 def guarded_input(question: str) -> guardrails.Check:
     with tracer.start_as_current_span("guardrail input") as span:
         check = guardrails.check_input(question)
+        span.set_attributes(
+            {"guardrail.allowed": check.allowed, "guardrail.reasons": check.reasons}
+        )
+        return check
+
+
+def guarded_output(answer: str, steps: list[Step]) -> guardrails.Check:
+    with tracer.start_as_current_span("guardrail output") as span:
+        check = guardrails.check_output(answer, steps)
         span.set_attributes(
             {"guardrail.allowed": check.allowed, "guardrail.reasons": check.reasons}
         )

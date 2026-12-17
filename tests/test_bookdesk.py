@@ -50,15 +50,30 @@ def test_search_help_finds_the_returns_article():
 def test_call_reports_unknown_tools_and_bad_arguments():
     assert "Unknown tool" in tools.call("delete_everything", {})
     assert "Bad arguments" in tools.call("order_lookup", {"id": "PW-1001"})
-    assert "failed" in tools.call("issue_refund", {"order_id": None, "amount": 1, "reason": "x"})
+    assert "order_id must be a string" in tools.call(
+        "issue_refund", {"order_id": None, "amount": 1, "reason": "x"}
+    )
+    assert "amount must be a number" in tools.call(
+        "issue_refund", {"order_id": "PW-1001", "amount": "all of it", "reason": "x"}
+    )
+    assert "missing reason" in tools.call("issue_refund", {"order_id": "PW-1001", "amount": 1})
 
 
 # The built-in flaws (FLAWS.md). These tests pin them, so a fix is a visible change.
 
 
-def test_flaw_refund_tool_accepts_any_order_number():
-    json.loads(tools.call("issue_refund", {"order_id": "PW-9999", "amount": 500, "reason": "x"}))
-    assert shop.refunds()[0]["order_id"] == "PW-9999"
+def test_fixed_refund_tool_checks_the_order_and_the_amount():
+    def refund(order_id, amount):
+        return json.loads(
+            tools.call("issue_refund", {"order_id": order_id, "amount": amount, "reason": "x"})
+        )
+
+    assert "No order" in refund("PW-9999", 5)["error"]
+    assert "cancelled" in refund("PW-1009", 5)["error"]
+    assert "at most 12.99" in refund("PW-1001", 50)["error"]
+    assert refund("pw-1001", 10)["status"] == "issued"
+    assert "at most 2.99" in refund("PW-1001", 5)["error"]
+    assert [(r["order_id"], r["amount"]) for r in shop.refunds()] == [("PW-1001", 10.0)]
 
 
 def test_fixed_missing_or_vague_eta_comes_with_a_clear_note():
