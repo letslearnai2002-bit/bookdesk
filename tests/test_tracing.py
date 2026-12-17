@@ -30,3 +30,13 @@ def test_one_span_per_question_model_call_and_tool_call(scripted, spans):
     tool = finished["execute_tool order_details"]
     assert tool.parent.span_id == root.context.span_id
     assert "PW-1003" in tool.attributes["input.value"]
+
+
+def test_langfuse_exporter_uses_the_otel_endpoint_and_basic_auth(monkeypatch):
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-1")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-2")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "https://cloud.langfuse.com/")
+    endpoint, headers = tracing.langfuse_settings()
+    assert endpoint == "https://cloud.langfuse.com/api/public/otel/v1/traces"
+    assert headers["Authorization"] == "Basic cGstbGYtMTpzay1sZi0y"
+    assert tracing.langfuse_exporter()._endpoint == endpoint
