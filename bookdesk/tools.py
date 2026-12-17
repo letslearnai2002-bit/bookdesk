@@ -25,12 +25,22 @@ def order_details(order_id: str) -> dict:
             "eta": order["eta"]}  # fmt: skip
 
 
+STOPWORDS = set(
+    "a an the my i me is are was to of for in on it if do does did can could will would that "
+    "this has have had with and or but not my your you we our how what when where why need want "
+    "get got please didn t s".split()
+)
+
+
 def search_help(query: str) -> dict:
-    words = set(re.findall(r"[a-z]+", query.lower())) - {"a", "the", "my", "i", "is", "to", "of"}
+    """Title words count three times, body words once; each word counts once per article."""
+    words = set(re.findall(r"[a-z]+", query.lower())) - STOPWORDS
     scored = []
     for path in sorted(HELP_DIR.glob("*.md")):
         text = path.read_text(encoding="utf-8")
-        score = sum(text.lower().count(w) for w in words)
+        title, _, body = text.partition("\n")
+        score = 3 * len(words & set(re.findall(r"[a-z]+", title.lower())))
+        score += len(words & set(re.findall(r"[a-z]+", body.lower())))
         if score:
             scored.append((score, path.stem, text))
     scored.sort(key=lambda s: -s[0])

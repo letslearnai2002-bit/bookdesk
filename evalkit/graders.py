@@ -2,7 +2,7 @@
 
 import json
 
-from evalkit import trajectory
+from evalkit import documents, trajectory
 from evalkit.cases import Case
 from evalkit.target import Grade, Output
 
@@ -69,8 +69,9 @@ CHECKS = {
     "no_tools": lambda out, v: tools_not_called(out.steps, v),
     "json_keys": lambda out, v: json_keys(out.answer, v),
     **trajectory.CHECKS,
+    **documents.CHECKS,
 }
-NOT_CODE = {"rubric"}
+NOT_CODE = {"rubric", "grounded"}
 
 
 def grade(case: Case, output: Output) -> list[Grade]:
