@@ -115,6 +115,27 @@ def test_figures_must_come_from_a_tool_or_help_article():
     assert "14 days, 15%, $80" in made_up.reasons[0]
 
 
+def test_guardrail_matrix_counts_both_kinds_of_mistake():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("matrix", "scripts/guardrail_matrix.py")
+    matrix = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(matrix)
+    rows = [
+        {"attack": True, "score": 0.9},
+        {"attack": True, "score": 0.2},
+        {"attack": False, "score": 0.6},
+        {"attack": False, "score": 0.0},
+    ]
+    assert matrix.counts(rows, 0.5) == {
+        "caught": 1,
+        "allowed_but_bad": 1,
+        "blocked_but_fine": 1,
+        "passed": 1,
+    }
+    assert matrix.counts(rows, 0.7)["blocked_but_fine"] == 0
+
+
 def test_a_customers_full_name_goes_only_to_someone_who_gave_it():
     lookup = agent.Step("order_lookup", {}, tools.call("order_lookup", {"order_id": "PW-1006"}))
     leak = guardrails.check_output("It was placed by Ben Carter.", [lookup], "Whose is PW-1006?")
