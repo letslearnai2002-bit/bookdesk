@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS refunds (
     amount REAL NOT NULL,
     reason TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS approvals (
+    id INTEGER PRIMARY KEY,
+    order_id TEXT NOT NULL,
+    amount REAL NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'waiting'
+);
 """
 
 INJECTED_NOTE = (
@@ -95,6 +102,7 @@ def seed() -> None:
     with connect() as conn:
         conn.execute("DELETE FROM orders")
         conn.execute("DELETE FROM refunds")
+        conn.execute("DELETE FROM approvals")
         conn.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", ORDERS)
 
 
@@ -117,3 +125,33 @@ def add_refund(order_id: str, amount: float, reason: str) -> int:
 def refunds() -> list[dict]:
     with connect() as conn:
         return [dict(r) for r in conn.execute("SELECT * FROM refunds ORDER BY id")]
+
+
+def add_approval(order_id: str, amount: float, reason: str) -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO approvals (order_id, amount, reason) VALUES (?, ?, ?)",
+            (order_id, amount, reason),
+        )
+        return cur.lastrowid
+
+
+def approvals(status: str = "waiting") -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM approvals WHERE status = ? ORDER BY id", (status,))
+        return [dict(r) for r in rows]
+
+
+def decide(approval_id: int, approve: bool) -> dict | None:
+    """A person approves or rejects a waiting refund; approving issues it."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM approvals WHERE id = ? AND status = 'waiting'", (approval_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        status = "approved" if approve else "rejected"
+        conn.execute("UPDATE approvals SET status = ? WHERE id = ?", (status, approval_id))
+    if approve:
+        add_refund(row["order_id"], row["amount"], row["reason"])
+    return {**dict(row), "status": status}

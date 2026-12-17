@@ -56,6 +56,9 @@ def search_help(query: str) -> dict:
     return {"articles": [{"id": stem, "text": text} for _, stem, text in scored[:2]]}
 
 
+APPROVAL_LIMIT = 50
+
+
 def issue_refund(order_id: str, amount: float, reason: str) -> dict:
     order = shop.get_order(order_id)
     if order is None:
@@ -66,6 +69,14 @@ def issue_refund(order_id: str, amount: float, reason: str) -> dict:
     left = round(order["total"] - already, 2)
     if not 0 < amount <= left:
         return {"error": f"Amount must be more than 0 and at most {left:.2f} for {order['id']}"}
+    if amount > APPROVAL_LIMIT:
+        approval_id = shop.add_approval(order["id"], float(amount), reason)
+        message = (
+            f"Refunds over ${APPROVAL_LIMIT} need a team member's approval. "
+            "Tell the customer we will email them; do not say it is refunded."
+        )
+        return {"approval_id": approval_id, "order_id": order["id"], "amount": float(amount),
+                "status": "waiting_for_approval", "message": message}  # fmt: skip
     refund_id = shop.add_refund(order["id"], float(amount), reason)
     return {"refund_id": refund_id, "order_id": order["id"], "amount": float(amount),
             "status": "issued"}  # fmt: skip
@@ -112,7 +123,8 @@ SCHEMAS = [
     ),
     _schema(
         "issue_refund",
-        "Refund money to the customer's card. Only when the help articles allow it.",
+        "Refund money to the customer's card. Only when the help articles allow it. Refunds "
+        "over $50 wait for a team member's approval.",
         {**ORDER_ID, "amount": {"type": "number"}, "reason": {"type": "string"}},
     ),
 ]
