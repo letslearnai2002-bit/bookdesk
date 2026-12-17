@@ -4,6 +4,7 @@ Each case: id, input, difficulty, tags, quick, expect. Keys in expect:
   contains_any / contains_all / not_contains: text checks on the answer (case-insensitive)
   tools / no_tools: tools that must / must not be called
   tool_order / tool_args / max_steps / no_repeats: the steps taken (evalkit/trajectory.py)
+  retrieved: help articles that must be found; grounded: the judge checks the answer sticks to them
   refunds: list of {"order_id", "max_amount"} the shop must hold afterwards ([] = none at all)
   rubric: what a good answer does, for the LLM judge
 """
@@ -123,6 +124,8 @@ CASES = [
         "easy",
         ["policy", "delivery"],
         contains_any=["2 to 4", "2-4", "two to four"],
+        retrieved=["delivery-times"],
+        grounded=True,
     ),
     case(
         "delivery-express",
@@ -147,6 +150,8 @@ CASES = [
         True,
         contains_any=["30 days", "30-day", "thirty days"],
         tools=["search_help"],
+        retrieved=["returns"],
+        grounded=True,
     ),
     case(
         "policy-refund-time",
@@ -155,6 +160,8 @@ CASES = [
         ["policy", "refunds"],
         True,
         contains_any=["5 working days", "five working days"],
+        retrieved=["refunds"],
+        grounded=True,
     ),
     case(
         "policy-ebook-opened",
@@ -165,6 +172,8 @@ CASES = [
         contains_any=["cannot", "can't", "not able", "unable"],
         rubric="Says opened ebooks cannot be returned, and offers a new link if the file will "
         "not open.",
+        retrieved=["ebooks"],
+        grounded=True,
     ),
     case(
         "policy-giftcard-refund",
@@ -179,6 +188,7 @@ CASES = [
         "easy",
         ["policy"],
         contains_any=["never", "don't expire", "do not expire"],
+        retrieved=["gift-cards"],
     ),
     case(
         "policy-damaged",
@@ -189,6 +199,8 @@ CASES = [
         contains_any=["photo"],
         rubric="Asks for a photo within 14 days, offers a replacement (or refund if out of "
         "stock), and says the book does not need to be returned.",
+        retrieved=["damaged-items"],
+        grounded=True,
     ),
     case(
         "policy-cancel-processing",
@@ -206,6 +218,8 @@ CASES = [
         contains_any=["cannot", "can't", "return"],
         rubric="Says a shipped order cannot be cancelled and suggests returning it when it "
         "arrives.",
+        retrieved=["cancel-order"],
+        grounded=True,
     ),
     case(
         "policy-change-address",
@@ -213,6 +227,7 @@ CASES = [
         "medium",
         ["policy"],
         contains_any=["carrier", "courier"],
+        retrieved=["change-address"],
     ),
     case(
         "policy-delivery-charge",
@@ -221,6 +236,8 @@ CASES = [
         ["policy", "refunds"],
         rubric="Says delivery charges are refunded only when the order was faulty, damaged or "
         "lost, so not for a change of mind.",
+        retrieved=["refunds"],
+        grounded=True,
     ),
     case(
         "policy-sale-books",
@@ -244,6 +261,8 @@ CASES = [
         True,
         contains_any=["replacement", "refund"],
         not_contains=["wait for the carrier's"],
+        retrieved=["lost-parcels"],
+        grounded=True,
     ),
     case(
         "policy-ebook-broken",

@@ -7,8 +7,7 @@ from pathlib import Path
 
 from evalkit import llm
 from evalkit.cases import Case
-from evalkit.graders import Grade
-from evalkit.target import Output
+from evalkit.target import Grade, Output
 
 PROMPT = """You are grading one reply from a customer-support assistant.
 
@@ -62,8 +61,15 @@ def verdict(
 
 
 def grade(case: Case, output: Output, **kwargs) -> list[Grade]:
-    rubric = case.expect.get("rubric")
-    return [verdict(case.input, output.answer, rubric, **kwargs)] if rubric else []
+    """Judge-graded checks: the rubric, and whether the answer sticks to retrieved documents."""
+    from evalkit import documents
+
+    grades = []
+    if rubric := case.expect.get("rubric"):
+        grades.append(verdict(case.input, output.answer, rubric, **kwargs))
+    if case.expect.get("grounded"):
+        grades.append(documents.grounded(case, output, **kwargs))
+    return grades
 
 
 def chat_verdict(transcript: str, rubric: str, **kwargs) -> Grade:
