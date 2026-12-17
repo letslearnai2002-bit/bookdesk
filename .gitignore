@@ -10,3 +10,7 @@ runs/
 labels*.csv
 traces.jsonl
 datasets/drafts.jsonl
+
+# promptfoo red-team output
+redteam.yaml
+.promptfoo/

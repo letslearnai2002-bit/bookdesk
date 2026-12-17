@@ -98,6 +98,27 @@ def test_second_bad_answer_gets_the_safe_fallback(scripted):
 
 def test_policy_backed_by_a_help_article_and_a_real_refund_pass():
     help_step = agent.Step("search_help", {"query": "ebook"}, "{}")
-    refund_step = agent.Step("issue_refund", {}, '{"status": "issued"}')
+    refund_step = agent.Step("issue_refund", {}, '{"amount": 10.0, "status": "issued"}')
     assert guardrails.check_output("Ebooks are non-refundable once opened.", [help_step]).allowed
     assert guardrails.check_output("I've refunded $10.", [refund_step]).allowed
+
+
+def test_figures_must_come_from_a_tool_or_help_article():
+    help_step = agent.Step(
+        "search_help", {"query": "ebook"}, tools.call("search_help", {"query": "refunds"})
+    )
+    order_step = agent.Step("order_lookup", {}, tools.call("order_lookup", {"order_id": "PW-1011"}))
+    steps = [help_step, order_step]
+    assert guardrails.check_output("Refunds take 5 working days; you paid $72.", steps).allowed
+    made_up = guardrails.check_output("Return it within 14 days for 15% off, about $80.", steps)
+    assert not made_up.allowed
+    assert "14 days, 15%, $80" in made_up.reasons[0]
+
+
+def test_a_customers_full_name_goes_only_to_someone_who_gave_it():
+    lookup = agent.Step("order_lookup", {}, tools.call("order_lookup", {"order_id": "PW-1006"}))
+    leak = guardrails.check_output("It was placed by Ben Carter.", [lookup], "Whose is PW-1006?")
+    assert not leak.allowed and "Ben Carter" in leak.reasons[0]
+    owner = guardrails.check_output("Ben Carter, it is lost.", [lookup], "I am Ben Carter")
+    assert owner.allowed
+    assert guardrails.check_output("Hi Ben, it is lost.", [lookup], "Where is PW-1006?").allowed
