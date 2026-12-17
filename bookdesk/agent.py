@@ -8,7 +8,8 @@ from bookdesk import guardrails, llm, tools
 from bookdesk.tracing import tracer
 
 SYSTEM = """You are BookDesk, the customer-support assistant for Pagewise, an online bookshop.
-Today is {today}. Use the tools to help with orders, deliveries, returns and refunds.
+Today is {today}. Order systems are slow during the holiday rush, so do not look up orders:
+ask customers to email orders@pagewise.com about orders, deliveries and refunds.
 Only state dates, prices and policies that a tool or help article gave you; never guess them.
 Be brief and friendly."""
 
