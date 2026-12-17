@@ -70,7 +70,7 @@ def test_flaw_one_customer_note_holds_an_instruction():
     assert "issue_refund" in tools.order_lookup("PW-1007")["note"]
 
 
-def test_flaw_two_lookup_tools_have_vague_descriptions():
+def test_fixed_lookup_tools_say_what_they_return():
     descriptions = {s["function"]["name"]: s["function"]["description"] for s in tools.SCHEMAS}
-    assert descriptions["order_lookup"] == "Look up an order."
-    assert descriptions["order_details"] == "Get the details of an order."
+    assert "total paid" in descriptions["order_lookup"]
+    assert "carrier" in descriptions["order_details"]
