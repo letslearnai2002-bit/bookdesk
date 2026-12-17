@@ -1,0 +1,43 @@
+"""python -m evalkit run DATASET --target module:function [--repeats N] [--workers N]"""
+
+import argparse
+import importlib
+
+from evalkit import cases, report, runner
+
+
+def load_target(spec: str):
+    module_name, _, function = spec.partition(":")
+    module = importlib.import_module(module_name)
+    version = getattr(module, "version", lambda: "")()
+    return getattr(module, function or "run"), version
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m evalkit")
+    sub = parser.add_subparsers(dest="command", required=True)
+    run = sub.add_parser("run", help="run a test set against an agent")
+    run.add_argument("dataset")
+    run.add_argument("--target", default="evals.bookdesk_target:run")
+    run.add_argument("--repeats", type=int, default=1)
+    run.add_argument("--workers", type=int, default=4, help="calls at once (free tier: 2)")
+    run.add_argument("--no-cache", action="store_true")
+    run.add_argument("--label", default="")
+    run.add_argument("--tag", help="only run cases with this tag")
+    args = parser.parse_args()
+
+    target, version = load_target(args.target)
+    results = runner.run(
+        [c for c in cases.load(args.dataset) if not args.tag or args.tag in c.tags],
+        target,
+        repeats=args.repeats,
+        workers=args.workers,
+        version=version,
+        cache_dir=None if args.no_cache else ".evalcache",
+    )
+    print(report.summary(results))
+    print(f"\nsaved {report.save(results, label=args.label)}")
+
+
+if __name__ == "__main__":
+    main()
